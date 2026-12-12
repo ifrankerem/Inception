@@ -9,6 +9,9 @@ LOGIN=iarslan
 [ "$(id -u)" -eq 0 ] || { echo "run as root (su -)"; exit 1; }
 id "$LOGIN" >/dev/null || { echo "user $LOGIN missing: create it in the installer"; exit 1; }
 
+# The installer leaves the install ISO as an apt source; apt-get update fails on it
+[ ! -f /etc/apt/sources.list ] || sed -i 's/^deb cdrom:/# deb cdrom:/' /etc/apt/sources.list
+
 apt-get update
 apt-get install -y ca-certificates curl sudo git make
 
