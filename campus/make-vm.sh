@@ -3,12 +3,11 @@
 # inside it. Needs only VirtualBox and curl on the host, no sudo.
 #   sh make-vm.sh                  (campus: VM goes to /goinfre/$USER)
 #   BASE=~/vms sh make-vm.sh       (anywhere else)
-# Overrides: VM, LOGIN, KEYMAP, MEM (MB), CPUS, DISK (MB)
+# Overrides: VM, LOGIN, MEM (MB), CPUS, DISK (MB)
 set -eu
 
 VM=${VM:-inception}
 LOGIN=${LOGIN:-iarslan}
-KEYMAP=${KEYMAP:-tr}
 MEM=${MEM:-4096}
 CPUS=${CPUS:-2}
 DISK=${DISK:-20480}
@@ -32,6 +31,7 @@ ISO=$(grep -o 'debian-[0-9.]*-amd64-netinst\.iso' SHA256SUMS | head -n 1)
 grep " $ISO\$" SHA256SUMS | sha256sum -c -
 
 # The installed VirtualBox's own Debian template plus our choices (later lines win)
+# Keyboard stays us: VirtualBox passes it as a boot parameter, which wins over the preseed
 TEMPLATE=
 for d in /usr/lib/virtualbox /usr/lib64/virtualbox /opt/VirtualBox; do
 	[ -f "$d/UnattendedTemplates/debian_preseed.cfg" ] && TEMPLATE=$d/UnattendedTemplates/debian_preseed.cfg && break
@@ -41,7 +41,6 @@ done
 	cat "$TEMPLATE"
 	echo
 	echo "d-i base-installer/kernel/override-image string linux-image-amd64"
-	echo "d-i keyboard-configuration/xkb-keymap select $KEYMAP"
 	echo "tasksel tasksel/first multiselect standard, xfce-desktop, ssh-server"
 } > preseed.cfg
 
