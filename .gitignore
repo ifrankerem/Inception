@@ -1,6 +1,3 @@
-box
-rootfs/
-
 # credentials: never commit
 secrets/
 srcs/.env
