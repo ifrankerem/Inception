@@ -41,7 +41,7 @@ done
 	cat "$TEMPLATE"
 	echo
 	echo "d-i base-installer/kernel/override-image string linux-image-amd64"
-	echo "tasksel tasksel/first multiselect standard, xfce-desktop, ssh-server"
+	echo "tasksel tasksel/first multiselect standard, xfce-desktop"
 } > preseed.cfg
 
 PASSFILE=$(mktemp "$BASE/.pass.XXXXXX")
@@ -55,7 +55,8 @@ stty echo
 printf '%s' "$PASS" > "$PASSFILE"
 
 VBoxManage createvm --name "$VM" --ostype Debian_64 --basefolder "$BASE" --register
-VBoxManage modifyvm "$VM" --memory "$MEM" --cpus "$CPUS" --nic1 nat
+# USB tablet: the pointer moves in and out of the VM window without being captured
+VBoxManage modifyvm "$VM" --memory "$MEM" --cpus "$CPUS" --nic1 nat --usbohci on --mouse usbtablet
 VBoxManage createmedium disk --filename "$BASE/$VM/$VM.vdi" --size "$DISK"
 VBoxManage storagectl "$VM" --name SATA --add sata --controller IntelAhci
 VBoxManage storageattach "$VM" --storagectl SATA --port 0 --device 0 --type hdd --medium "$BASE/$VM/$VM.vdi"
