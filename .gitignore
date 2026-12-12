@@ -1,3 +1,2 @@
-# credentials: never commit
 secrets/
 srcs/.env

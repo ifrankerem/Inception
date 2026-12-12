@@ -1,13 +1,10 @@
 #!/bin/sh
-# First start: download, configure and install WordPress with its two users.
-# Every start: apply WP_PORT and DB_PORT from .env. Then run php-fpm as PID 1.
 set -eu
 
 DB_PASSWORD=$(cat /run/secrets/db_password)
-. /run/secrets/credentials    # WP_ADMIN_PASSWORD, WP_USER_PASSWORD
+. /run/secrets/credentials
 wp() { command wp --allow-root --path=/var/www/html "$@"; }
 
-# php-fpm listens on the network for nginx instead of a local socket
 sed -i "s|^listen = .*|listen = ${WP_PORT}|" /etc/php/8.2/fpm/pool.d/www.conf
 
 [ -f wp-load.php ] || wp core download
@@ -26,5 +23,4 @@ wp user get "${WP_USER}" > /dev/null 2>&1 || wp user create "${WP_USER}" "${WP_U
 
 chown -R www-data:www-data /var/www/html
 
-# -F: stay in the foreground; exec: php-fpm becomes PID 1
 exec php-fpm8.2 -F

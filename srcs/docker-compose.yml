@@ -56,7 +56,6 @@ networks:
   inception:
     driver: bridge
 
-# Named volumes whose data lives in DATA_PATH (from .env) on the host
 volumes:
   mariadb:
     driver: local

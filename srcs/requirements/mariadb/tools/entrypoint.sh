@@ -5,15 +5,12 @@ set -eu
 DB_PASSWORD=$(cat /run/secrets/db_password)
 DB_ROOT_PASSWORD=$(cat /run/secrets/db_root_password)
 
-# host klasoru bagli volume root sahipli gelebilir, mariadbd yazabilsin
 chown -R mysql:mysql /var/lib/mysql
 
-if [ ! -d /var/lib/mysql/mysql ]; # kurulu mu kontrolu
+if [ ! -d /var/lib/mysql/mysql ];
 then
 mariadb-install-db --user=mysql --datadir=/var/lib/mysql --skip-test-db
-	
 
-#SQL i sunucuyu aga acmadan calistirmak socket port acmaz SQL i stdin den okur
 mariadbd --user=mysql --bootstrap <<EOF
 
 FLUSH PRIVILEGES;
@@ -25,4 +22,4 @@ EOF
 
 fi
 
-exec mariadbd --user=mysql --bind-address=0.0.0.0 --port="${DB_PORT}"  # #varsayilan debian ayari 127.0.0.1 diger containerlar ile iletisim kurmamzi gerkecek o yuzdne 0.0.0.0 verdik
+exec mariadbd --user=mysql --bind-address=0.0.0.0 --port="${DB_PORT}"
