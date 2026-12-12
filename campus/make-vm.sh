@@ -55,7 +55,8 @@ stty echo
 printf '%s' "$PASS" > "$PASSFILE"
 
 VBoxManage createvm --name "$VM" --ostype Debian_64 --basefolder "$BASE" --register
-VBoxManage modifyvm "$VM" --memory "$MEM" --cpus "$CPUS" --nic1 nat
+# Host port 2222 reaches the VM's SSH (copy-paste from a host terminal): ssh -p 2222 $LOGIN@localhost
+VBoxManage modifyvm "$VM" --memory "$MEM" --cpus "$CPUS" --nic1 nat --natpf1 "ssh,tcp,127.0.0.1,2222,,22"
 VBoxManage createmedium disk --filename "$BASE/$VM/$VM.vdi" --size "$DISK"
 VBoxManage storagectl "$VM" --name SATA --add sata --controller IntelAhci
 VBoxManage storageattach "$VM" --storagectl SATA --port 0 --device 0 --type hdd --medium "$BASE/$VM/$VM.vdi"
@@ -72,3 +73,4 @@ VBoxManage unattended install "$VM" \
 
 echo "Installing in the VM window (about 15-30 min). It reboots to a login screen when done."
 echo "Log inside the VM: /var/log/vboxpostinstall.log"
+echo "Then from a host terminal: ssh -p 2222 $LOGIN@localhost"
