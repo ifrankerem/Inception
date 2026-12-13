@@ -7,6 +7,8 @@ cd ~/inception_eval
 0. BASLANGIC: formun temizlik komutu, sonra make
 ------------------------------------------------------------
 docker stop $(docker ps -qa); docker rm $(docker ps -qa); docker rmi -f $(docker images -qa); docker volume rm $(docker volume ls -q); docker network rm $(docker network ls -q) 2>/dev/null
+Sifreleri yaz (secrets/ yoksa make durur):
+mkdir -p secrets && printf 'dbpass' > secrets/db_password.txt && printf 'rootpass' > secrets/db_root_password.txt && printf 'WP_ADMIN_PASSWORD=adminpass\nWP_USER_PASSWORD=writerpass\n' > secrets/credentials.txt
 make
 Beklenen: imajlar sifirdan build olur, 3 container calisir.
 
