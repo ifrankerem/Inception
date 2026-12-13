@@ -12,14 +12,13 @@
 
 ### Configuration files and secrets
 
-Nothing secret is in git. The first `make` (target `setup`) creates what is missing and never overwrites:
+Nothing secret is in git. The three files in `secrets/` are written by hand before the first `make` (see
+[USER_DOC.md](USER_DOC.md#credentials)); `make` stops if one is missing. The first `make` (target `setup`) creates
+the rest and never overwrites:
 
 | Created | From | Purpose |
 |---|---|---|
 | `srcs/.env` | copy of `srcs/.env.example` | Domain, data path, database name and user, WordPress users, ports |
-| `secrets/db_password.txt` | 20 random characters | MariaDB user `MYSQL_USER` |
-| `secrets/db_root_password.txt` | 20 random characters | MariaDB `root` |
-| `secrets/credentials.txt` | 2 random passwords | `WP_ADMIN_PASSWORD`, `WP_USER_PASSWORD` |
 | `/home/iarslan/data/{mariadb,wordpress}` | `mkdir -p` | Where the named volumes store their data |
 
 `.env` settings:

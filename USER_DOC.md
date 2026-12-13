@@ -16,7 +16,7 @@ From the repository root:
 
 | Command | Effect |
 |---|---|
-| `make` | Build and start everything (first run also creates passwords and folders) |
+| `make` | Build and start everything (first run also creates `srcs/.env` and the data folders) |
 | `make stop` / `make start` | Pause / resume the containers |
 | `make down` | Stop and remove the containers; the data stays |
 | `make fclean` | Remove everything, **including the site's data** (asks for the sudo password) |
@@ -33,8 +33,15 @@ risk and continue*.
 
 ## Credentials
 
-All passwords are created by the first `make`, in the `secrets/` folder at the repository root. This folder is
-never committed to git.
+Write the passwords before the first `make`, in the `secrets/` folder at the repository root. This folder is
+never committed to git; `make` stops if a file is missing.
+
+```
+mkdir -p secrets
+printf 'dbpass' > secrets/db_password.txt
+printf 'rootpass' > secrets/db_root_password.txt
+printf 'WP_ADMIN_PASSWORD=adminpass\nWP_USER_PASSWORD=writerpass\n' > secrets/credentials.txt
+```
 
 | File | Contains |
 |---|---|
@@ -50,7 +57,7 @@ cat secrets/credentials.txt
 
 To change a password, change it in WordPress (Users → Profile). Editing the files later does not change existing
 accounts: the files are only used when the site is installed for the first time. To start over with new
-passwords: `make fclean`, delete `secrets/`, then `make`.
+passwords: `make fclean`, write the files again, then `make`.
 
 ## Check that everything runs
 

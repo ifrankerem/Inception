@@ -2,17 +2,15 @@ LOGIN    = iarslan
 DATA_PATH = /home/$(LOGIN)/data
 
 COMPOSE  = docker compose -f srcs/docker-compose.yml
-PASSWORD = tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 20
 
 all: up
 
 setup:
-	@mkdir -p $(DATA_PATH)/mariadb $(DATA_PATH)/wordpress secrets
+	@for f in db_password.txt db_root_password.txt credentials.txt; do \
+		test -f secrets/$$f || { echo "secrets/$$f is missing: see USER_DOC.md"; exit 1; }; \
+	done
+	@mkdir -p $(DATA_PATH)/mariadb $(DATA_PATH)/wordpress
 	@test -f srcs/.env || cp srcs/.env.example srcs/.env
-	@test -f secrets/db_password.txt || $(PASSWORD) > secrets/db_password.txt
-	@test -f secrets/db_root_password.txt || $(PASSWORD) > secrets/db_root_password.txt
-	@test -f secrets/credentials.txt || printf 'WP_ADMIN_PASSWORD=%s\nWP_USER_PASSWORD=%s\n' \
-		"$$($(PASSWORD))" "$$($(PASSWORD))" > secrets/credentials.txt
 
 up: setup
 	$(COMPOSE) up -d --build
