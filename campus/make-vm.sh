@@ -44,7 +44,7 @@ TEMPLATE=${TEMPLATE:-$(find /usr /opt -path '*/UnattendedTemplates/debian_presee
 	cat "$TEMPLATE"
 	echo
 	echo "d-i base-installer/kernel/override-image string linux-image-amd64"
-	echo "tasksel tasksel/first multiselect standard, xfce-desktop"
+	echo "tasksel tasksel/first multiselect standard, xfce-desktop, ssh-server"
 } > preseed.cfg
 
 PASSFILE=$(mktemp "$BASE/.pass.XXXXXX")
@@ -59,7 +59,8 @@ printf '%s' "$PASS" > "$PASSFILE"
 
 VBoxManage createvm --name "$VM" --ostype Debian_64 --basefolder "$BASE" --register
 # USB tablet: the pointer moves in and out of the VM window without being captured
-VBoxManage modifyvm "$VM" --memory "$MEM" --cpus "$CPUS" --nic1 nat --usbohci on --mouse usbtablet
+# Host port 2222 reaches the VM's SSH, to copy the repo in: scp -P 2222 -r repo $LOGIN@localhost:~/
+VBoxManage modifyvm "$VM" --memory "$MEM" --cpus "$CPUS" --nic1 nat --usbohci on --mouse usbtablet --natpf1 "ssh,tcp,127.0.0.1,2222,,22"
 VBoxManage createmedium disk --filename "$BASE/$VM/$VM.vdi" --size "$DISK"
 VBoxManage storagectl "$VM" --name SATA --add sata --controller IntelAhci
 VBoxManage storageattach "$VM" --storagectl SATA --port 0 --device 0 --type hdd --medium "$BASE/$VM/$VM.vdi"
@@ -76,3 +77,4 @@ VBoxManage unattended install "$VM" \
 
 echo "Installing in the VM window (about 15-30 min). It reboots to a login screen when done."
 echo "Log inside the VM: /var/log/vboxpostinstall.log"
+echo "Then from a host terminal: scp -P 2222 -r repo $LOGIN@localhost:~/"
