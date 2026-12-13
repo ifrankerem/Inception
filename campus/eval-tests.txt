@@ -1,0 +1,102 @@
+INCEPTION - DEGERLENDIRME FORMU TESTLERI (VM icinde, sirayla)
+
+Tum komutlar ~/inception_eval klasorunde calisir:
+cd ~/inception_eval
+
+------------------------------------------------------------
+0. BASLANGIC: formun temizlik komutu, sonra make
+------------------------------------------------------------
+docker stop $(docker ps -qa); docker rm $(docker ps -qa); docker rmi -f $(docker images -qa); docker volume rm $(docker volume ls -q); docker network rm $(docker network ls -q) 2>/dev/null
+make
+Beklenen: imajlar sifirdan build olur, 3 container calisir.
+
+------------------------------------------------------------
+1. GENEL: Makefile ve srcs/ kokte, yasakli ifade yok
+------------------------------------------------------------
+ls
+grep -rn -E 'network: *host|links:|--link|tail -f|sleep infinity|while true' Makefile srcs
+Beklenen: ls'te Makefile ve srcs var. grep ciktisi BOS.
+
+------------------------------------------------------------
+2. PORTLAR: sadece 443 acik, 80 kapali
+------------------------------------------------------------
+docker ps --format '{{.Names}} {{.Ports}}'
+curl -I http://iarslan.42.fr
+Beklenen: sadece nginx'te 0.0.0.0:443->443/tcp. curl: Connection refused.
+
+------------------------------------------------------------
+3. TLS: 1.2 ve 1.3 calisir, 1.1 calismaz
+------------------------------------------------------------
+curl -k -s -o /dev/null -w '%{http_code}\n' --tlsv1.2 --tls-max 1.2 https://iarslan.42.fr
+curl -k -s -o /dev/null -w '%{http_code}\n' --tlsv1.3 https://iarslan.42.fr
+curl -k -s -o /dev/null -w '%{http_code}\n' --tlsv1.1 --tls-max 1.1 https://iarslan.42.fr
+Beklenen: 200, 200, sonra hata (000 ya da "not supported" de gecti sayilir).
+
+------------------------------------------------------------
+4. DOCKER TEMELLERI: base imaj ve imaj adlari
+------------------------------------------------------------
+head -1 srcs/requirements/*/Dockerfile
+docker images
+Beklenen: ucu de FROM debian:bookworm. Imajlar: mariadb, wordpress, nginx.
+
+------------------------------------------------------------
+5. AG
+------------------------------------------------------------
+docker network ls
+Beklenen: inception_inception gorunur.
+
+------------------------------------------------------------
+6. VOLUME'LAR: host'ta /home/iarslan/data
+------------------------------------------------------------
+docker volume ls
+docker volume inspect inception_wordpress inception_mariadb
+Beklenen: Options > device: /home/iarslan/data/wordpress ve /home/iarslan/data/mariadb.
+
+------------------------------------------------------------
+7. WORDPRESS (Firefox: https://iarslan.42.fr)
+------------------------------------------------------------
+cat secrets/credentials.txt
+- writer ile giris yap, "Hello world" yazisina yorum yaz.
+- Cikis yap, iarslan (admin) ile gir: Pages > Sample Page'i duzenle, sitede degistigini gor.
+Beklenen: kurulum sayfasi cikmaz, yorum ve sayfa degisikligi gorunur.
+
+------------------------------------------------------------
+8. MARIADB
+------------------------------------------------------------
+docker exec -it mariadb mariadb
+Beklenen: Access denied (root sifresiz giremez).
+cat secrets/db_password.txt; echo
+docker exec -it mariadb mariadb -u wpuser -p wordpress
+Icerde:  SHOW TABLES;   sonra  exit
+Beklenen: wp_ ile baslayan tablolar.
+
+------------------------------------------------------------
+9. PERSISTENCE: VM'i yeniden baslat
+------------------------------------------------------------
+sudo reboot
+Acilinca:
+docker ps
+Beklenen: 3 container kendiliginden Up. Sitede 7. adimdaki yorum ve sayfa degisikligi duruyor.
+(Acilmadiysa: cd ~/inception_eval && make)
+
+------------------------------------------------------------
+10. PORT DEGISTIRME (guncel formda var)
+------------------------------------------------------------
+sed -i 's/^WP_PORT=.*/WP_PORT=9001/' srcs/.env && make
+curl -k -s -o /dev/null -w '%{http_code}\n' https://iarslan.42.fr
+docker exec wordpress grep '^listen' /etc/php/8.2/fpm/pool.d/www.conf
+Beklenen: 200 ve listen = 9001.
+Geri al:
+sed -i 's/^WP_PORT=.*/WP_PORT=9000/' srcs/.env && make
+
+------------------------------------------------------------
+11. GIT VE DOKUMANLAR
+------------------------------------------------------------
+git ls-files | grep -E 'secrets|\.env$'
+ls README.md USER_DOC.md DEV_DOC.md
+Beklenen: ilk komut BOS. Ikinci komut uc dosyayi listeler.
+
+------------------------------------------------------------
+BITINCE
+------------------------------------------------------------
+make fclean
