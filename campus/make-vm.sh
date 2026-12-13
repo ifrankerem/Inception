@@ -32,11 +32,14 @@ grep " $ISO\$" SHA256SUMS | sha256sum -c -
 
 # The installed VirtualBox's own Debian template plus our choices (later lines win)
 # Keyboard stays us: VirtualBox passes it as a boot parameter, which wins over the preseed
-TEMPLATE=
-for d in /usr/lib/virtualbox /usr/lib64/virtualbox /opt/VirtualBox; do
-	[ -f "$d/UnattendedTemplates/debian_preseed.cfg" ] && TEMPLATE=$d/UnattendedTemplates/debian_preseed.cfg && break
-done
-[ -n "$TEMPLATE" ] || { echo "VirtualBox debian_preseed.cfg not found"; exit 1; }
+# Its folder depends on how VirtualBox was installed; TEMPLATE=/path/debian_preseed.cfg overrides
+TEMPLATE=${TEMPLATE:-$(find /usr /opt -path '*/UnattendedTemplates/debian_preseed.cfg' 2>/dev/null | head -n 1)}
+[ -f "$TEMPLATE" ] || {
+	echo "VirtualBox debian_preseed.cfg not found. Look for it with:"
+	echo "  find / -name debian_preseed.cfg 2>/dev/null"
+	echo "then run: TEMPLATE=/that/path sh make-vm.sh"
+	exit 1
+}
 {
 	cat "$TEMPLATE"
 	echo
