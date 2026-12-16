@@ -1,6 +1,6 @@
 #!/bin/sh
 
-set -e
+set -eu
 
 WP_PATH=/var/www/html
 URL="https://${DOMAIN_NAME}"
@@ -33,5 +33,7 @@ if ! wp user get "$WP_USER" --path="$WP_PATH" --allow-root > /dev/null
 then
 	wp user create "$WP_USER" "$WP_USER_EMAIL" --role=author --user_pass="$WP_USER_PASSWORD" --path="$WP_PATH" --allow-root
 fi
+
+chown -R www-data:www-data "$WP_PATH"
 
 exec php-fpm8.2 -F
