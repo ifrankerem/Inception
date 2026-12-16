@@ -1,26 +1,39 @@
 #!/bin/sh
+
 set -eu
 
-DB_PASSWORD=$(cat /run/secrets/db_password)
+WP_PATH=/var/www/html
+URL="https://${DOMAIN_NAME}"
+DB_NAME="${MYSQL_DATABASE}"
+DB_USER="${MYSQL_USER}"
+DB_PASS=$(cat /run/secrets/db_password)
+DB_HOST="mariadb:${DB_PORT}"
 . /run/secrets/credentials
-wp() { command wp --allow-root --path=/var/www/html "$@"; }
 
 sed -i "s|^listen = .*|listen = ${WP_PORT}|" /etc/php/8.2/fpm/pool.d/www.conf
 
-[ -f wp-load.php ] || wp core download
-[ -f wp-config.php ] || wp config create --skip-check \
-	--dbname="${MYSQL_DATABASE}" --dbuser="${MYSQL_USER}" --dbpass="${DB_PASSWORD}" \
-	--dbhost="mariadb:${DB_PORT}"
-wp config set DB_HOST "mariadb:${DB_PORT}"
-
-if ! wp core is-installed; then
-	wp core install --skip-email --url="https://${DOMAIN_NAME}" --title="${WP_TITLE}" \
-		--admin_user="${WP_ADMIN_USER}" --admin_password="${WP_ADMIN_PASSWORD}" \
-		--admin_email="${WP_ADMIN_EMAIL}"
+if [ ! -f $WP_PATH/wp-load.php ]
+then
+	wp core download --path="$WP_PATH" --allow-root
 fi
-wp user get "${WP_USER}" > /dev/null 2>&1 || wp user create "${WP_USER}" "${WP_USER_EMAIL}" \
-	--role=author --user_pass="${WP_USER_PASSWORD}"
 
-chown -R www-data:www-data /var/www/html
+if [ ! -f $WP_PATH/wp-config.php ]
+then
+	wp config create --path="$WP_PATH" --allow-root --dbname="$DB_NAME" \
+	--dbuser="$DB_USER" --dbpass="$DB_PASS" --dbhost="$DB_HOST"
+fi
+
+if ! wp core is-installed --path="$WP_PATH" --allow-root
+then
+	wp core install --path="$WP_PATH" --allow-root --url="$URL" --title="$WP_TITLE" \
+	--admin_user="$WP_ADMIN_USER" --admin_password="$WP_ADMIN_PASSWORD" --admin_email="$WP_ADMIN_EMAIL" --skip-email
+fi
+
+if ! wp user get "$WP_USER" --path="$WP_PATH" --allow-root > /dev/null
+then
+	wp user create "$WP_USER" "$WP_USER_EMAIL" --role=author --user_pass="$WP_USER_PASSWORD" --path="$WP_PATH" --allow-root
+fi
+
+chown -R www-data:www-data "$WP_PATH"
 
 exec php-fpm8.2 -F
