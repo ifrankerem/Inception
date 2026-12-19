@@ -1,6 +1,6 @@
 FROM debian:bookworm
 
-RUN apt-get update && apt-get install -y nginx openssl gettext-base && rm /etc/nginx/sites-enabled/default
+RUN apt-get update && apt-get install -y nginx openssl gettext-base && rm -rf /etc/nginx/sites-enabled/default /var/www/html
 
 COPY conf/inception.conf.template /etc/nginx/inception.conf.template
 
