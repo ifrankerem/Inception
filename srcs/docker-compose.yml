@@ -6,16 +6,12 @@ services:
     image: mariadb:inception
     container_name: mariadb
     env_file: .env
-    secrets:
-      - db_password
-      - db_root_password
-    volumes:
-      - mariadb:/var/lib/mysql
-    networks:
-      - inception
+    secrets: [db_password, db_root_password]
+    volumes: [mariadb:/var/lib/mysql]
+    networks: [inception]
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "mariadb-admin", "ping", "--silent"]
+      test: ["CMD", "sh", "/usr/local/bin/healthcheck.sh"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -25,36 +21,24 @@ services:
     image: wordpress:inception
     container_name: wordpress
     env_file: .env
-    secrets:
-      - db_password
-      - credentials
-    volumes:
-      - wordpress:/var/www/html
-    networks:
-      - inception
+    secrets: [db_password, credentials]
+    volumes: [wordpress:/var/www/html]
+    networks: [inception]
     restart: unless-stopped
     depends_on:
       mariadb:
         condition: service_healthy
 
   nginx:
+    ports: ["443:443"]
     build: requirements/nginx
     image: nginx:inception
     container_name: nginx
     env_file: .env
-    ports:
-      - "443:443"
-    volumes:
-      - wordpress:/var/www/html:ro
-    networks:
-      - inception
+    volumes: [wordpress:/var/www/html:ro]
+    networks: [inception]
     restart: unless-stopped
-    depends_on:
-      - wordpress
-
-networks:
-  inception:
-    driver: bridge
+    depends_on: [wordpress]
 
 volumes:
   mariadb:
@@ -69,6 +53,10 @@ volumes:
       type: none
       o: bind
       device: ${DATA_PATH}/wordpress
+
+networks:
+  inception:
+    driver: bridge
 
 secrets:
   db_password:
