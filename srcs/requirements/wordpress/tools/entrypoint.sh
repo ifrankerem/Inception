@@ -23,6 +23,8 @@ then
 	--dbuser="$DB_USER" --dbpass="$DB_PASS" --dbhost="$DB_HOST"
 fi
 
+wp config set DB_HOST "$DB_HOST" --path="$WP_PATH" --allow-root
+
 if ! wp core is-installed --path="$WP_PATH" --allow-root
 then
 	wp core install --path="$WP_PATH" --allow-root --url="$URL" --title="$WP_TITLE" \
