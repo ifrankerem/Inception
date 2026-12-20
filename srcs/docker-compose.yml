@@ -1,0 +1,67 @@
+name: inception
+
+services:
+  mariadb:
+    build: requirements/mariadb
+    image: mariadb:inception
+    container_name: mariadb
+    env_file: .env
+    secrets: [db_password, db_root_password]
+    volumes: [mariadb:/var/lib/mysql]
+    networks: [inception]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "sh", "/usr/local/bin/healthcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  wordpress:
+    build: requirements/wordpress
+    image: wordpress:inception
+    container_name: wordpress
+    env_file: .env
+    secrets: [db_password, credentials]
+    volumes: [wordpress:/var/www/html]
+    networks: [inception]
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+
+  nginx:
+    ports: ["443:443"]
+    build: requirements/nginx
+    image: nginx:inception
+    container_name: nginx
+    env_file: .env
+    volumes: [wordpress:/var/www/html:ro]
+    networks: [inception]
+    restart: unless-stopped
+    depends_on: [wordpress]
+
+volumes:
+  mariadb:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_PATH}/mariadb
+  wordpress:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_PATH}/wordpress
+
+networks:
+  inception:
+    driver: bridge
+
+secrets:
+  db_password:
+    file: ../secrets/db_password.txt
+  db_root_password:
+    file: ../secrets/db_root_password.txt
+  credentials:
+    file: ../secrets/credentials.txt
