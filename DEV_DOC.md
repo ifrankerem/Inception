@@ -13,46 +13,19 @@
 ### Configuration files and secrets
 
 Nothing secret is in git. The three files in `secrets/` are written by hand before the first `make` (see
-[USER_DOC.md](USER_DOC.md#credentials)); `make` stops if one is missing. The first `make` creates
-the rest and never overwrites:
+[USER_DOC.md](USER_DOC.md#credentials)); if one is missing, `make` stops after building the
+images (`bind source path does not exist`). The first `make` creates the rest and never overwrites:
 
 | Created | From | Purpose |
 |---|---|---|
 | `srcs/.env` | copy of `srcs/.env.example` | Domain, data path, database name and user, WordPress users, ports |
 | `/home/iarslan/data/{mariadb,wordpress}` | `mkdir -p` | Where the named volumes store their data |
 
-`.env` settings:
-
-| Variable | Used by |
-|---|---|
-| `DOMAIN_NAME` | NGINX `server_name` and certificate, WordPress site URL |
-| `DATA_PATH` | Volume folders in `docker-compose.yml` (keep it equal to `DATA_PATH` in the Makefile) |
-| `MYSQL_DATABASE`, `MYSQL_USER` | Created by the MariaDB entrypoint, used by WordPress |
-| `DB_PORT` | MariaDB listen port; WordPress `DB_HOST` |
-| `WP_PORT` | php-fpm listen port; NGINX `fastcgi_pass` |
-| `WP_TITLE`, `WP_ADMIN_*`, `WP_USER*` | WordPress install and its two users (admin name must not contain "admin") |
-
-The secrets are declared at the bottom of `srcs/docker-compose.yml` and appear in the containers that need them
-as files in `/run/secrets/`.
-
 ## Build and launch
 
 ```
 make            # data folders + srcs/.env, then docker compose -f srcs/docker-compose.yml up -d --build
 ```
-
-`--build` rebuilds the images (`mariadb:inception`, `wordpress:inception`, `nginx:inception`) when a Dockerfile
-or a file it copies changed. On the first start:
-
-1. `mariadb` initialises an empty data folder (`mariadb-install-db`), runs the SQL that creates the database,
-   the user and the root password (`mariadbd --bootstrap`), then `exec mariadbd`.
-2. Compose waits until `mariadb` is healthy (`mariadb-admin ping`).
-3. `wordpress` downloads WordPress with WP-CLI, writes `wp-config.php`, installs the site, creates the second
-   user, then `exec php-fpm8.2 -F`.
-4. `nginx` creates a self-signed certificate, fills `conf/inception.conf.template` from `.env` with `envsubst`,
-   then `exec nginx -g 'daemon off;'`.
-
-On later starts each step sees its result is already there and skips it.
 
 ### Changing a port
 
@@ -86,6 +59,3 @@ entrypoints re-apply the ports on every start: php-fpm's `listen`, WordPress's `
 They are named volumes using the `local` driver with `type: none, o: bind`. Docker manages them by name, and
 their files are written to the folders above. Removing containers (`make down`) or even the volumes
 (`make clean`) keeps those folders. Only `make fclean` deletes them.
-
-Images that ship files at a volume's mount point would have them copied into an empty volume on first use.
-That is why the MariaDB image empties `/var/lib/mysql` and the NGINX image removes `/var/www/html` at build time.

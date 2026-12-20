@@ -8,8 +8,6 @@
 | WordPress | `wordpress` | The website and its admin panel, run by php-fpm |
 | MariaDB | `mariadb` | The database that stores posts, users and settings |
 
-The site's files and the database are kept in `/home/iarslan/data`, so they survive restarts.
-
 ## Start and stop
 
 From the repository root:
@@ -34,7 +32,8 @@ risk and continue*.
 ## Credentials
 
 Write the passwords before the first `make`, in the `secrets/` folder at the repository root. This folder is
-never committed to git; `make` stops if a file is missing.
+never committed to git. If a file is missing, `make` builds the images and then stops with
+`bind source path does not exist`.
 
 ```
 mkdir -p secrets
@@ -49,12 +48,6 @@ printf 'WP_ADMIN_PASSWORD=adminpass\nWP_USER_PASSWORD=writerpass\n' > secrets/cr
 | `secrets/db_password.txt` | Password of the database user `wpuser` |
 | `secrets/db_root_password.txt` | Password of the database `root` user |
 
-User names, e-mail addresses and the domain are in `srcs/.env`.
-
-```
-cat secrets/credentials.txt
-```
-
 To change a password, change it in WordPress (Users → Profile). Editing the files later does not change existing
 accounts: the files are only used when the site is installed for the first time. To start over with new
 passwords: `make fclean`, write the files again, then `make`.
@@ -66,5 +59,3 @@ docker ps                                 # all three containers "Up", mariadb "
 docker logs wordpress                     # setup messages, ends with "Created user" on first run
 curl -k https://iarslan.42.fr -o /dev/null -w '%{http_code}\n'    # 200
 ```
-
-A container that crashes is restarted by Docker automatically (`restart: unless-stopped`).

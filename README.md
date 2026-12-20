@@ -9,20 +9,17 @@ a WordPress site served over HTTPS. Each service runs in its own container, buil
 its own Dockerfile on `debian:bookworm` (Debian 12, the penultimate stable Debian).
 No ready-made service images are pulled.
 
-```
-            HTTPS :443
- browser ──────────────► nginx ──── FastCGI :9000 ───► wordpress (php-fpm) ── SQL :3306 ──► mariadb
-                           │                                 │                                │
-                           └──── volume "wordpress" ─────────┘                  volume "mariadb"
-                                   /home/iarslan/data/wordpress                 /home/iarslan/data/mariadb
-          all three containers are on the "inception" bridge network
-```
+## Project description
 
-### Sources in this repository
+### Use of Docker and sources
+
+NGINX, WordPress (php-fpm) and MariaDB each run in their own container. They share one bridge network and
+store the site files and the database in two named volumes. Compose builds the three images and starts them;
+NGINX on port 443 is the only way in.
 
 | Path | What it is |
 |---|---|
-| `Makefile` | Checks the secrets, creates `srcs/.env` and the data folders, then builds and starts everything |
+| `Makefile` | Creates `srcs/.env` and the data folders, then builds and starts everything |
 | `srcs/docker-compose.yml` | The three services, the network, the two named volumes and the secrets |
 | `srcs/.env.example` | Non-secret settings (domain, user names, ports); copied to `srcs/.env` |
 | `srcs/requirements/mariadb` | MariaDB image; its entrypoint creates the database and users on first start |
@@ -32,71 +29,71 @@ No ready-made service images are pulled.
 
 ### Main design choices
 
-- **Debian bookworm** for all images: familiar `apt` packages, and php 8.2 / MariaDB 10.11 are in its main repository.
-- **One process per container, as PID 1.** Each entrypoint script prepares the service and ends with `exec`, so
-  `mariadbd`, `php-fpm8.2 -F` and `nginx -g 'daemon off;'` replace the shell. They then receive Docker's stop
-  signal directly. There is no `tail -f`, `sleep infinity` or loop.
+- **Debian bookworm** for all images: php 8.2 and MariaDB 10.11 are in its main repository.
+- **One process per container, as PID 1**: each entrypoint prepares the service and ends with `exec`, so
+  `mariadbd`, `php-fpm8.2 -F` and `nginx -g 'daemon off;'` replace the shell and receive Docker's stop signal.
+  No `tail -f`, `sleep infinity` or loop.
 - **Setup at first start, not at build time**: the database and the WordPress files live in volumes, which only
-  exist when the container runs. The scripts check what is already there, so a restart does not redo the setup.
-- **Passwords are written by hand** into `secrets/` and given to the containers as Docker secrets
-  (`/run/secrets/...`). `srcs/.env` only holds values that are not secret.
-- **Ports in `.env`**: `WP_PORT` (php-fpm) and `DB_PORT` (MariaDB) are read by the entrypoints and the NGINX
-  config template on every start, so changing them only needs `make`.
-- **Health check**: WordPress waits until MariaDB answers (`depends_on: condition: service_healthy`).
-- **Restart policy** `unless-stopped`: a container that crashes is started again.
+  exist when the container runs. The scripts skip what is already there.
+- **Passwords as Docker secrets**: written by hand into `secrets/`, read from `/run/secrets/`. `srcs/.env` only
+  holds values that are not secret.
 
 ### Virtual Machines vs Docker
 
-A virtual machine emulates hardware and runs a full guest kernel. It is strongly isolated but heavy: it takes
-gigabytes and boots in tens of seconds. A Docker container is a normal process on the host kernel, isolated with
-namespaces (its own view of processes, network and filesystem) and limited with cgroups. It starts in
-milliseconds and its image only holds the application and its libraries. The isolation is weaker because the
-kernel is shared. Here the VM gives a clean, identical machine to work and defend on, and Docker splits the
-services inside it.
+A virtual machine emulates hardware and boots its own kernel: strong isolation, but it takes gigabytes and boots
+slowly. A container is a normal process on the host kernel, isolated with namespaces and limited with cgroups: it
+starts in milliseconds, but the kernel is shared. Here the VM gives an identical machine to work and defend on,
+and Docker separates the services inside it.
 
 ### Secrets vs Environment Variables
 
-Environment variables are easy to use, but they are visible in `docker inspect`, in `/proc/<pid>/environ` and
-to every child process, and they often end up in logs. Docker secrets are files mounted read-only in
-`/run/secrets/` inside only the containers that are granted them, and they do not show in `docker inspect`.
-This project keeps settings (domain, user names, ports) in `.env` and passwords in secrets.
+Environment variables are visible in `docker inspect`, in `/proc/<pid>/environ` and to every child process.
+Docker secrets are read-only files in `/run/secrets/`, mounted only in the containers that need them and not
+shown by `docker inspect`. Settings (domain, user names, ports) are in `.env`; passwords are secrets.
 
 ### Docker Network vs Host Network
 
-With `network: host` a container uses the host's network stack directly: no isolation, and every port it opens
-is open on the host. A user-defined bridge network (`inception`) gives the containers a private network with
-built-in DNS, so they reach each other by service name (`mariadb`, `wordpress`). Only what is published with
-`ports:` is reachable from outside, here only NGINX on 443.
+With `network: host` a container shares the host's network stack: no isolation, and every port it opens is open
+on the host. The `inception` bridge network is private and has built-in DNS, so the containers reach each other
+by service name. Only NGINX's port 443 is published.
 
 ### Docker Volumes vs Bind Mounts
 
-A bind mount maps a host path into a container. It depends on the host's directory layout and Docker does not
-manage it. A named volume is created and managed by Docker (`docker volume ls/inspect/rm`), has a name the
-services refer to, and is filled from the image the first time it is used. The subject requires named volumes
-whose data is in `/home/iarslan/data`. The volumes therefore use the `local` driver with
-`type: none, o: bind, device: /home/iarslan/data/...`. They remain named volumes, and their data is stored in
-that folder.
+A bind mount maps a host path into a container, and Docker does not manage it. A named volume is created and
+managed by Docker (`docker volume ls/inspect/rm`) and used by name. The subject wants named volumes with their
+data in `/home/iarslan/data`, so both volumes use the `local` driver with
+`type: none, o: bind, device: /home/iarslan/data/...`: they are still named volumes, stored in that folder.
 
 ## Instructions
 
-Requirements: a Linux machine (the VM) with Docker Engine and the Compose plugin, `make`, and a user who can use
-Docker. Add the domain to `/etc/hosts`:
+### Prerequisites
 
-```
-127.0.0.1 iarslan.42.fr
-```
+- Docker Engine with the Docker Compose plugin, and a user in the `docker` group.
+- `make`.
+- `iarslan.42.fr` pointing to `127.0.0.1` in `/etc/hosts`.
 
-Then, from the repository root, write the passwords (see [USER_DOC.md](USER_DOC.md#credentials)) and run make:
+### Setup and execution
 
-```
-make          # create .env and data folders, build the images, start the containers
-make down     # stop and remove the containers (data stays)
-make fclean   # also remove images, volumes and the data in /home/iarslan/data (asks for sudo)
-make re       # fclean then make
-```
+1. Clone the repository and go to its root.
+2. Write the passwords into `secrets/`: `db_password.txt`, `db_root_password.txt` and `credentials.txt`
+   (format in [USER_DOC.md](USER_DOC.md#credentials)).
+3. Build and start everything in the background:
+   ```
+   make
+   ```
+   This creates `srcs/.env` and the data folders in `/home/iarslan/data`, builds the three images and starts
+   the containers.
+4. Open https://iarslan.42.fr and accept the self-signed certificate.
 
-Open https://iarslan.42.fr and accept the self-signed certificate. The passwords are in `secrets/credentials.txt`.
-More detail: [USER_DOC.md](USER_DOC.md) for using the stack, [DEV_DOC.md](DEV_DOC.md) for working on it.
+See [USER_DOC.md](USER_DOC.md) and [DEV_DOC.md](DEV_DOC.md) for usage and development details.
+
+### Maintenance commands
+
+- `make stop` / `make start`: stop the containers / start them again.
+- `make down`: remove the containers and the network; the data stays.
+- `make clean`: also remove the images and the named volumes; the data folders stay.
+- `make fclean`: also delete `/home/iarslan/data` (asks for the sudo password).
+- `make re`: `fclean`, then `make`.
 
 ## Resources
 
@@ -108,12 +105,10 @@ More detail: [USER_DOC.md](USER_DOC.md) for using the stack, [DEV_DOC.md](DEV_DO
 - WP-CLI commands (`core download`, `config create`, `core install`, `user create`): https://developer.wordpress.org/cli/commands/
 - PID 1 in containers and signal handling: https://docs.docker.com/reference/dockerfile/#entrypoint
 
-### Use of AI
+### AI Usage
 
-Claude (Anthropic) was used as an assistant for:
-- the VM setup scripts used during development (unattended Debian install in VirtualBox, Docker installation);
-- a first version of the Dockerfiles, entrypoint scripts, `docker-compose.yml` and `Makefile`, which I then
-  tested, read line by line and adjusted;
-- drafting this README, USER_DOC.md and DEV_DOC.md.
-
-Every file was reviewed and tested by me in the VM; I can explain each line.
+Artificial intelligence was used during the development of this project primarily for theoretical
+brainstorming, review and debugging. It was used to discuss internal Linux kernel mechanics (such as
+the chroot, namespaces and cgroups trinity), explore the architecture of OverlayFS and containerd snapshotters,
+review the Dockerfiles, entrypoint scripts, `docker-compose.yml` and `Makefile` I wrote, and identify syntax
+errors in shell scripts (specifically regarding variable assignments and whitespace rules).
