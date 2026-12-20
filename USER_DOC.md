@@ -62,7 +62,7 @@ passwords: `make fclean`, write the files again, then `make`.
 ## Check that everything runs
 
 ```
-make ps                                   # all three containers "Up", mariadb "(healthy)"
+docker ps                                 # all three containers "Up", mariadb "(healthy)"
 docker logs wordpress                     # setup messages, ends with "Created user" on first run
 curl -k https://iarslan.42.fr -o /dev/null -w '%{http_code}\n'    # 200
 ```

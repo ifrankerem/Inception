@@ -13,7 +13,7 @@
 ### Configuration files and secrets
 
 Nothing secret is in git. The three files in `secrets/` are written by hand before the first `make` (see
-[USER_DOC.md](USER_DOC.md#credentials)); `make` stops if one is missing. The first `make` (target `setup`) creates
+[USER_DOC.md](USER_DOC.md#credentials)); `make` stops if one is missing. The first `make` creates
 the rest and never overwrites:
 
 | Created | From | Purpose |
@@ -38,7 +38,7 @@ as files in `/run/secrets/`.
 ## Build and launch
 
 ```
-make            # = setup + docker compose -f srcs/docker-compose.yml up -d --build
+make            # data folders + srcs/.env, then docker compose -f srcs/docker-compose.yml up -d --build
 ```
 
 `--build` rebuilds the images (`mariadb:inception`, `wordpress:inception`, `nginx:inception`) when a Dockerfile
@@ -64,7 +64,7 @@ entrypoints re-apply the ports on every start: php-fpm's `listen`, WordPress's `
 
 | Command | Effect |
 |---|---|
-| `make ps` / `make logs` | Status / follow all logs |
+| `docker ps` / `docker logs <container>` | Status / logs of one container |
 | `make stop` / `make start` | Stop / start without removing |
 | `make down` | Remove containers and network |
 | `make clean` | Also remove images and the named volumes (the data in `DATA_PATH` stays) |
