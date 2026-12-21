@@ -37,10 +37,12 @@ never committed to git. If a file is missing, `make` builds the images and then 
 
 ```
 mkdir -p secrets
-printf 'dbpass' > secrets/db_password.txt
-printf 'rootpass' > secrets/db_root_password.txt
-printf 'WP_ADMIN_PASSWORD=adminpass\nWP_USER_PASSWORD=writerpass\n' > secrets/credentials.txt
+printf '%s' '<db password>' > secrets/db_password.txt
+printf '%s' '<db root password>' > secrets/db_root_password.txt
+printf 'WP_ADMIN_PASSWORD=%s\nWP_USER_PASSWORD=%s\n' '<admin password>' '<writer password>' > secrets/credentials.txt
 ```
+
+Replace each `<...>` with a password of your choice, using only letters and digits.
 
 | File | Contains |
 |---|---|

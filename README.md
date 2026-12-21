@@ -27,6 +27,18 @@ NGINX on port 443 is the only way in.
 | `srcs/requirements/nginx` | NGINX image; TLS 1.2/1.3 only, the single entry point on port 443 |
 | `secrets/` | Passwords written by hand, never committed (`.gitignore`) |
 
+### How a container works
+
+A container is an ordinary process that the kernel runs inside its own namespaces. A namespace limits what
+a process can see: the PID namespace its process list, the mount namespace its files. Cgroups limit how much
+CPU and memory it can use. When `docker run debian:bookworm sleep 1000` starts:
+
+1. Docker (through runc) asks the kernel for new namespaces.
+2. The image's files and a new `/proc` are mounted inside the new mount namespace.
+3. `sleep` starts: inside it is PID 1, on the host it has an ordinary PID.
+4. `ps` inside reads that `/proc`, where the kernel shows process information as files, so it lists only
+   the container's processes.
+
 ### Main design choices
 
 - **Debian bookworm** for all images: php 8.2 and MariaDB 10.11 are in its main repository.
